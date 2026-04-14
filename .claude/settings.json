@@ -1,0 +1,70 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"context\": \"Session started. Read CLAUDE.md and all .claude/rules/*.md files before any task. The authoritative design reference is PLATFORM_SDD_COMPLETE.md.\"}'"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/bash-safety-check.sh"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/lint-and-typecheck.sh"
+          },
+          {
+            "type": "prompt",
+            "prompt": "Review the file that was just written. Check it against ALL of the following in order:\n1. .claude/rules/security-checklist.md — fail on any violation\n2. .claude/rules/api-conventions.md — for any server-side or protocol file\n3. .claude/rules/frontend-patterns.md — for any browser/contract/UI file\n4. The Result<T, PlatformError> rule: every fallible function must return a typed Result, never throw\n5. The Bun rule: no 'node' binary, no 'npm', no 'npx' — only 'bun' and 'bunx'\n6. The Drizzle rule: no raw SQL strings outside of migrations and crsql_ calls\nIf there are violations, list them with line numbers and fix them before continuing.\nIf the file is clean across all checks, respond with 'LGTM' and continue.",
+            "timeout": 45
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "Before stopping, verify all of the following:\n1. All new or modified files have been linted and typechecked (bun run typecheck)\n2. All relevant tests from .claude/rules/testing-strategy.md have been written and pass (bun test)\n3. No console.log or debug statements remain in committed files\n4. No secrets, hardcoded tokens, or env values are in source code\n5. No Node.js APIs were used — only Bun\n6. All fallible functions return Result<T, PlatformError>, not raw throws\n7. The current build phase in CLAUDE.md is up to date\nIf any check fails, fix it. Do not stop until all pass.\nIf all pass, respond with 'Ready to stop.' followed by:\n- One sentence: what was completed\n- Current build phase (from SDD §27)\n- Any SDD acceptance criteria that now pass as a result of this work"
+          }
+        ]
+      }
+    ]
+  },
+  "mcpServers": {
+    "github": {
+      "type": "url",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "note": "PR creation, issue tracking, CI status — used by /deploy command"
+    },
+    "context7": {
+      "type": "url",
+      "url": "https://mcp.context7.com/mcp",
+      "note": "Live docs for libp2p, Drizzle, better-auth, Hono, Bun — prevents stale API usage"
+    },
+    "playwright": {
+      "type": "command",
+      "command": "bunx @playwright/mcp@latest",
+      "note": "Run E2E sync tests, auth flow tests, and collab pub/sub tests directly"
+    }
+  }
+}
